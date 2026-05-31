@@ -269,3 +269,4 @@ All API errors return a consistent JSON structure:
 - **Input validation** — all request bodies validated with Joi before hitting the database.
 - **Role enforcement** — every protected route uses `verifyToken` + `checkRole` middleware.
 "# mern-booking-system" 
+"# mern-booking-system" 
