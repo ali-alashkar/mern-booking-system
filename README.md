@@ -268,3 +268,4 @@ All API errors return a consistent JSON structure:
 - **Password hashing** — bcrypt with salt rounds of 12.
 - **Input validation** — all request bodies validated with Joi before hitting the database.
 - **Role enforcement** — every protected route uses `verifyToken` + `checkRole` middleware.
+"# mern-booking-system" 
