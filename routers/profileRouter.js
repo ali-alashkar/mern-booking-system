@@ -7,7 +7,7 @@ const {
   updateProfile,
   updateProfilePicture,
   deleteProfilePicture,
-  changePassword
+  changePassword,
 } = require('../controllers/profileController');
 
 // جميع routes تحتاج توكن صالح

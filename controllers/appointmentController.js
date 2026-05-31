@@ -8,6 +8,7 @@ exports.getAppointments = async (req, res) => {
   try {
     const userId = req.user.userId;
     const role = req.user.role;
+    const { status } = req.query; // استخراج حالة الفلترة
     let filter = {};
 
     if (role === 'user') {
@@ -16,12 +17,17 @@ exports.getAppointments = async (req, res) => {
       filter.professionalId = userId;
     }
 
+    // فلترة بالحالة إذا تم تمريرها (مثل: ?status=booked)
+    if (status) {
+      filter.status = status;
+    }
+
     const appointments = await Appointment.find(filter)
       .populate('serviceId', 'name price')
       .populate('professionalId', 'name')
       .sort({ date: 1 });
 
-    res.json({ success: true, appointments });
+    res.json({ success: true, count: appointments.length, appointments });
   } catch (error) {
     console.error('Get appointments error:', error);
     res.status(500).json({ message: 'Error fetching appointments' });
@@ -78,7 +84,7 @@ exports.createAppointment = async (req, res) => {
       professionalId,
       date: new Date(date),
       timeSlot,
-      status: { $ne: 'cancelled' }
+      status: { $ne: 'cancelled' },
     });
 
     if (existingAppointment) {
@@ -87,7 +93,7 @@ exports.createAppointment = async (req, res) => {
 
     // 7. حساب السعر النهائي (مع الخصم لو موجود)
     const discount = service.discount || 0;
-    const finalPrice = service.price - (service.price * (discount / 100));
+    const finalPrice = service.price - service.price * (discount / 100);
 
     // 8. إنشاء الموعد الجديد
     const newAppointment = new Appointment({
@@ -98,23 +104,22 @@ exports.createAppointment = async (req, res) => {
       timeSlot,
       notes: notes || '',
       totalPrice: finalPrice,
-      status: 'booked'
+      status: 'booked',
     });
 
     const result = await newAppointment.save();
     console.log('✅ Appointment created:', result._id);
-    
-    res.status(201).json({ 
-      success: true, 
-      appointment: result,
-      message: 'Appointment booked successfully'
-    });
 
+    res.status(201).json({
+      success: true,
+      appointment: result,
+      message: 'Appointment booked successfully',
+    });
   } catch (error) {
     console.error('❌ Error in createAppointment:', error);
-    res.status(500).json({ 
-      message: 'Error booking appointment', 
-      error: error.message 
+    res.status(500).json({
+      message: 'Error booking appointment',
+      error: error.message,
     });
   }
 };
@@ -150,7 +155,7 @@ exports.updateAppointment = async (req, res) => {
         date: new Date(newDate),
         timeSlot: newTimeSlot,
         _id: { $ne: id },
-        status: { $ne: 'cancelled' }
+        status: { $ne: 'cancelled' },
       });
 
       if (existingAppointment) {
@@ -160,10 +165,11 @@ exports.updateAppointment = async (req, res) => {
 
     const updatedAppointment = await Appointment.findByIdAndUpdate(
       id,
-      { 
+      {
         date: date ? new Date(date) : appointment.date,
         timeSlot: timeSlot || appointment.timeSlot,
-        updatedAt: Date.now() 
+        status: req.body.status || appointment.status,
+        updatedAt: Date.now(),
       },
       { new: true }
     );

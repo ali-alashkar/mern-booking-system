@@ -7,7 +7,7 @@ exports.getProfile = async (req, res) => {
   try {
     const userId = req.user.userId;
     const user = await User.findById(userId).select('-password');
-    
+
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
     }
@@ -38,11 +38,10 @@ exports.updateProfile = async (req, res) => {
     if (email) updateData.email = email;
     updateData.updatedAt = Date.now();
 
-    const user = await User.findByIdAndUpdate(
-      userId,
-      updateData,
-      { new: true, runValidators: true }
-    ).select('-password');
+    const user = await User.findByIdAndUpdate(userId, updateData, {
+      new: true,
+      runValidators: true,
+    }).select('-password');
 
     res.json({ success: true, user, message: 'Profile updated successfully' });
   } catch (error) {
@@ -55,7 +54,7 @@ exports.updateProfile = async (req, res) => {
 exports.updateProfilePicture = async (req, res) => {
   try {
     const userId = req.user.userId;
-    
+
     if (!req.file || !req.file.filename) {
       return res.status(400).json({ message: 'No image uploaded' });
     }
@@ -63,7 +62,11 @@ exports.updateProfilePicture = async (req, res) => {
     // جلب المستخدم الحالي لحذف الصورة القديمة
     const currentUser = await User.findById(userId);
     if (currentUser && currentUser.profilePicture) {
-      const oldImagePath = path.join(__dirname, '../uploads', path.basename(currentUser.profilePicture));
+      const oldImagePath = path.join(
+        __dirname,
+        '../uploads',
+        path.basename(currentUser.profilePicture)
+      );
       if (fs.existsSync(oldImagePath)) {
         fs.unlinkSync(oldImagePath);
       }
@@ -72,17 +75,17 @@ exports.updateProfilePicture = async (req, res) => {
     // تحديث مسار الصورة الجديدة
     const user = await User.findByIdAndUpdate(
       userId,
-      { 
+      {
         profilePicture: req.file.filepath,
-        updatedAt: Date.now()
+        updatedAt: Date.now(),
       },
       { new: true }
     ).select('-password');
 
-    res.json({ 
-      success: true, 
+    res.json({
+      success: true,
       profilePicture: user.profilePicture,
-      message: 'Profile picture updated successfully' 
+      message: 'Profile picture updated successfully',
     });
   } catch (error) {
     console.error('Update profile picture error:', error);

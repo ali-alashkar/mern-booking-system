@@ -34,14 +34,14 @@
 //         const services = await Service.find({}).populate('professionalId', 'name specialty');
 
 //       if (!services || services.length === 0) {
-//         return res.status(404).json({ 
+//         return res.status(404).json({
 //           success: false,
 //           message: 'No Services'
 //         });
 //       }
-  
+
 //       res.json({ success: true, count: services.length, services });
-  
+
 //     } catch (error) {
 //         res.status(500).json({ message: 'Error fetching service' });
 //     }
@@ -123,11 +123,11 @@ exports.createService = async (req, res) => {
       description,
       price,
       discount,
-      professionalId: finalProfessionalId
+      professionalId: finalProfessionalId,
     });
 
     const result = await newService.save();
-    
+
     // Populate professionalId to send full object back, required for frontend 'canEditOrDelete' check
     const populatedResult = await Service.findById(result._id).populate('professionalId', 'name');
     res.status(201).json({ success: true, service: populatedResult });
@@ -136,25 +136,48 @@ exports.createService = async (req, res) => {
   }
 };
 
-// عرض جميع الخدمات
+// عرض جميع الخدمات مع دعم البحث والفلترة
 exports.getAllServices = async (req, res) => {
   try {
     const { role, userId } = req.user;
-    let services;
+    const { search, minPrice, maxPrice, sort } = req.query;
+
+    let filter = {};
 
     console.log('User role:', role); // سجل دور المستخدم
     console.log('User ID:', userId); // سجل الـ userId
 
     if (role === 'professional') {
       // المحترف يجب أن يرى فقط الخدمات التي هو مشترك فيها
-      services = await Service.find({ professionalId: userId }).populate('professionalId', 'name');
-    } else {
-      // كل الآخرين يرون جميع الخدمات
-      services = await Service.find({}).populate('professionalId', 'name');
+      filter.professionalId = userId;
     }
 
+    // تطبيق البحث بالاسم أو الوصف
+    if (search) {
+      filter.$or = [
+        { name: { $regex: search, $options: 'i' } },
+        { description: { $regex: search, $options: 'i' } },
+      ];
+    }
+
+    // فلترة السعر
+    if (minPrice || maxPrice) {
+      filter.price = {};
+      if (minPrice) filter.price.$gte = Number(minPrice);
+      if (maxPrice) filter.price.$lte = Number(maxPrice);
+    }
+
+    // إعداد الترتيب
+    let sortOptions = { createdAt: -1 };
+    if (sort === 'price_asc') sortOptions = { price: 1 };
+    if (sort === 'price_desc') sortOptions = { price: -1 };
+
+    const services = await Service.find(filter)
+      .populate('professionalId', 'name rating reviewCount')
+      .sort(sortOptions);
+
     console.log('Fetched services:', services); // سجل الخدمات المسترجعة
-    res.json({ success: true, services });
+    res.json({ success: true, count: services.length, services });
   } catch (error) {
     console.error('Error fetching services:', error); // سجل الأخطاء
     res.status(500).json({ message: 'Error fetching services' });
